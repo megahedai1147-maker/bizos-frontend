@@ -3292,7 +3292,7 @@ function setWAReminder(){
 })();
 
 </script>
-const API = 'http://localhost:8000';   // Change to production URL when deploying
+const API = 'https://bizos-api.onrender.com';
 let authToken   = localStorage.getItem('bizos_token') || '';
 let currentUser = JSON.parse(localStorage.getItem('bizos_user') || 'null');
 let backendMode = !!authToken;
