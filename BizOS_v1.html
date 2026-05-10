@@ -273,131 +273,189 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dis
 
     <!-- Login/Register tabs -->
     <div style="display:flex;background:var(--bg3);border-radius:10px;padding:3px;margin-bottom:20px">
-      <button id="authTabLogin" onclick="switchAuthTab('login')" style="flex:1;padding:8px;border-radius:8px;border:none;font-family:'Tajawal',sans-serif;font-size:13px;font-weight:600;cursor:pointer;background:var(--accent);color:#000;transition:all .2s">تسجيل دخول</button>
-      <button id="authTabRegister" onclick="switchAuthTab('register')" style="flex:1;padding:8px;border-radius:8px;border:none;font-family:'Tajawal',sans-serif;font-size:13px;font-weight:600;cursor:pointer;background:transparent;color:var(--text2);transition:all .2s">حساب جديد</button>
+      <button id="authTabLogin" style="flex:1;padding:8px;border-radius:8px;border:none;font-family:'Tajawal',sans-serif;font-size:13px;font-weight:600;cursor:pointer;background:var(--accent);color:#000;transition:all .2s">تسجيل دخول</button>
+      <button id="authTabRegister" style="flex:1;padding:8px;border-radius:8px;border:none;font-family:'Tajawal',sans-serif;font-size:13px;font-weight:600;cursor:pointer;background:transparent;color:var(--text2);transition:all .2s">حساب جديد</button>
     </div>
 
     <!-- Login form -->
     <div id="authLoginForm">
       <div class="field" style="margin-bottom:12px"><label>الإيميل</label><input type="email" id="auth-email" placeholder="example@gmail.com" style="direction:ltr"></div>
-      <div class="field" style="margin-bottom:16px"><label>الباسورد</label><input type="password" id="auth-password" placeholder="••••••••" style="direction:ltr" onkeydown="if(event.key==='Enter')doLogin()"></div>
-      <button class="btn btn-primary btn-full" onclick="doLogin()" id="loginBtn">🔑 تسجيل دخول</button>
+      <div class="field" style="margin-bottom:16px"><label>الباسورد</label><input type="password" id="auth-password" placeholder="••••••••" style="direction:ltr"></div>
+      <button class="btn btn-primary btn-full" id="loginBtn">🔑 تسجيل دخول</button>
     </div>
 
     <!-- Register form -->
     <div id="authRegisterForm" style="display:none">
       <div class="field" style="margin-bottom:12px"><label>الاسم</label><input type="text" id="auth-name" placeholder="اسمك"></div>
       <div class="field" style="margin-bottom:12px"><label>الإيميل</label><input type="email" id="auth-email2" placeholder="example@gmail.com" style="direction:ltr"></div>
-      <div class="field" style="margin-bottom:16px"><label>الباسورد</label><input type="password" id="auth-password2" placeholder="••••••••" style="direction:ltr" onkeydown="if(event.key==='Enter')doRegister()"></div>
-      <button class="btn btn-primary btn-full" onclick="doRegister()" id="registerBtn">🚀 إنشاء حساب</button>
+      <div class="field" style="margin-bottom:16px"><label>الباسورد</label><input type="password" id="auth-password2" placeholder="••••••••" style="direction:ltr"></div>
+      <button class="btn btn-primary btn-full" id="registerBtn">🚀 إنشاء حساب</button>
     </div>
 
     <div id="authError" style="display:none;margin-top:12px;padding:10px;background:rgba(255,77,109,0.1);border:1px solid rgba(255,77,109,0.2);border-radius:8px;font-size:12px;color:var(--red);text-align:center"></div>
 
     <!-- Skip backend option -->
     <div style="text-align:center;margin-top:14px">
-      <button onclick="skipAuth()" style="background:none;border:none;font-family:'Tajawal',sans-serif;font-size:11px;color:var(--text3);cursor:pointer;text-decoration:underline">استخدم بدون تسجيل (وضع offline)</button>
+      <button id="skipAuthBtn" style="background:none;border:none;font-family:'Tajawal',sans-serif;font-size:11px;color:var(--text3);cursor:pointer;text-decoration:underline">استخدم بدون تسجيل (وضع offline)</button>
     </div>
   </div>
 </div>
 
 <!-- UPGRADE MODAL -->
 <script>
-// ── Auth functions defined early so modal buttons work ──
-const API = 'https://bizos-api.onrender.com';
-let authToken   = localStorage.getItem('bizos_token') || '';
-let currentUser = JSON.parse(localStorage.getItem('bizos_user') || 'null');
-let backendMode = !!authToken;
+// ══ BizOS Auth — runs immediately ══
+var BIZOS_API    = 'https://bizos-api.onrender.com';
+var bizosToken   = localStorage.getItem('bizos_token') || '';
+var bizosUser    = null;
+var bizosBackend = false;
 
-function switchAuthTab(tab) {
-  document.getElementById('authLoginForm').style.display    = tab==='login'    ? 'block':'none';
-  document.getElementById('authRegisterForm').style.display = tab==='register' ? 'block':'none';
-  const tl=document.getElementById('authTabLogin'), tr=document.getElementById('authTabRegister');
-  tl.style.background=tab==='login'?'var(--accent)':'transparent';
-  tl.style.color=tab==='login'?'#000':'var(--text2)';
-  tr.style.background=tab==='register'?'var(--accent)':'transparent';
-  tr.style.color=tab==='register'?'#000':'var(--text2)';
-  document.getElementById('authError').style.display='none';
+try { bizosUser = JSON.parse(localStorage.getItem('bizos_user') || 'null'); } catch(e){}
+if(bizosToken && bizosUser) bizosBackend = true;
+
+// If already logged in — hide modal immediately
+if(bizosToken && bizosUser) {
+  document.addEventListener('DOMContentLoaded', function() {
+    var m = document.getElementById('authModal');
+    if(m) m.style.display = 'none';
+  });
 }
 
-function showAuthError(msg) {
-  const el=document.getElementById('authError');
-  if(el){el.style.display='block';el.textContent=msg;}
+// Wire up buttons after DOM ready
+document.addEventListener('DOMContentLoaded', function() {
+  // Tab switching
+  var tl = document.getElementById('authTabLogin');
+  var tr = document.getElementById('authTabRegister');
+  if(tl) tl.addEventListener('click', function(){ showTab('login'); });
+  if(tr) tr.addEventListener('click', function(){ showTab('register'); });
+
+  // Login button
+  var lb = document.getElementById('loginBtn');
+  if(lb) lb.addEventListener('click', doLogin);
+
+  // Register button
+  var rb = document.getElementById('registerBtn');
+  if(rb) rb.addEventListener('click', doRegister);
+
+  // Skip button
+  var sb = document.getElementById('skipAuthBtn');
+  if(sb) sb.addEventListener('click', skipAuth);
+
+  // Enter key on password fields
+  var pw1 = document.getElementById('auth-password');
+  if(pw1) pw1.addEventListener('keydown', function(e){ if(e.key==='Enter') doLogin(); });
+  var pw2 = document.getElementById('auth-password2');
+  if(pw2) pw2.addEventListener('keydown', function(e){ if(e.key==='Enter') doRegister(); });
+
+  // Show user badge if logged in
+  if(bizosToken && bizosUser) {
+    var badge = document.getElementById('userBadge');
+    if(badge) badge.style.display = 'flex';
+    var nm = document.getElementById('userBadgeName');
+    if(nm) nm.textContent = bizosUser.name || 'مستخدم';
+    var pb = document.getElementById('planBadge');
+    if(pb) pb.textContent = (bizosUser.plan || 'free').toUpperCase();
+  }
+
+  // Logout button
+  var logoutEl = document.querySelector('[onclick="doLogout()"]');
+  // handled via onclick below
+});
+
+function showTab(tab) {
+  var lf = document.getElementById('authLoginForm');
+  var rf = document.getElementById('authRegisterForm');
+  var tl = document.getElementById('authTabLogin');
+  var tr = document.getElementById('authTabRegister');
+  var ae = document.getElementById('authError');
+  if(lf) lf.style.display = tab==='login' ? 'block' : 'none';
+  if(rf) rf.style.display = tab==='register' ? 'block' : 'none';
+  if(tl) { tl.style.background = tab==='login' ? 'var(--accent)' : 'transparent'; tl.style.color = tab==='login' ? '#000' : 'var(--text2)'; }
+  if(tr) { tr.style.background = tab==='register' ? 'var(--accent)' : 'transparent'; tr.style.color = tab==='register' ? '#000' : 'var(--text2)'; }
+  if(ae) ae.style.display = 'none';
+}
+
+function showErr(msg) {
+  var el = document.getElementById('authError');
+  if(el) { el.style.display='block'; el.textContent=msg; }
 }
 
 async function doLogin() {
-  const btn=document.getElementById('loginBtn');
-  const email=(document.getElementById('auth-email')||{}).value?.trim()||'';
-  const pass=(document.getElementById('auth-password')||{}).value||'';
-  if(!email||!pass){showAuthError('ملّي الإيميل والباسورد');return;}
-  if(btn){btn.disabled=true;btn.textContent='جاري الدخول...';}
+  var btn   = document.getElementById('loginBtn');
+  var email = (document.getElementById('auth-email') || {}).value || '';
+  var pass  = (document.getElementById('auth-password') || {}).value || '';
+  email = email.trim();
+  if(!email || !pass) { showErr('ملّي الإيميل والباسورد'); return; }
+  if(btn) { btn.disabled=true; btn.textContent='جاري الدخول...'; }
   try {
-    const res=await fetch(API+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
-    const data=await res.json();
-    if(!res.ok) throw new Error(data.detail||'خطأ في الدخول');
-    onAuthSuccess(data);
+    var res  = await fetch(BIZOS_API+'/auth/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({email:email, password:pass})});
+    var data = await res.json();
+    if(!res.ok) throw new Error(data.detail || 'بيانات غلط');
+    handleAuthOK(data);
   } catch(e) {
-    showAuthError(e.message.includes('fetch')||e.message.includes('Failed')?'مشكلة في الاتصال — جرّب وضع offline':e.message);
-  } finally { if(btn){btn.disabled=false;btn.textContent='🔑 تسجيل دخول';} }
+    showErr(e.message && e.message.includes('fetch') ? 'مشكلة في الاتصال — جرّب وضع offline' : (e.message || 'خطأ'));
+  } finally { if(btn) { btn.disabled=false; btn.textContent='🔑 تسجيل دخول'; } }
 }
 
 async function doRegister() {
-  const btn=document.getElementById('registerBtn');
-  const name=(document.getElementById('auth-name')||{}).value?.trim()||'';
-  const email=(document.getElementById('auth-email2')||{}).value?.trim()||'';
-  const pass=(document.getElementById('auth-password2')||{}).value||'';
-  if(!name||!email||!pass){showAuthError('ملّي كل الحقول');return;}
-  if(pass.length<6){showAuthError('الباسورد لازم 6 حروف على الأقل');return;}
-  if(btn){btn.disabled=true;btn.textContent='جاري الإنشاء...';}
+  var btn   = document.getElementById('registerBtn');
+  var name  = (document.getElementById('auth-name') || {}).value || '';
+  var email = (document.getElementById('auth-email2') || {}).value || '';
+  var pass  = (document.getElementById('auth-password2') || {}).value || '';
+  name = name.trim(); email = email.trim();
+  if(!name || !email || !pass) { showErr('ملّي كل الحقول'); return; }
+  if(pass.length < 6) { showErr('الباسورد لازم 6 حروف على الأقل'); return; }
+  if(btn) { btn.disabled=true; btn.textContent='جاري الإنشاء...'; }
   try {
-    const res=await fetch(API+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,password:pass})});
-    const data=await res.json();
-    if(!res.ok) throw new Error(data.detail||'خطأ في التسجيل');
-    onAuthSuccess(data);
+    var res  = await fetch(BIZOS_API+'/auth/register', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name:name, email:email, password:pass})});
+    var data = await res.json();
+    if(!res.ok) throw new Error(data.detail || 'خطأ في التسجيل');
+    handleAuthOK(data);
   } catch(e) {
-    showAuthError(e.message.includes('fetch')||e.message.includes('Failed')?'مشكلة في الاتصال — جرّب وضع offline':e.message);
-  } finally { if(btn){btn.disabled=false;btn.textContent='🚀 إنشاء حساب';} }
+    showErr(e.message && e.message.includes('fetch') ? 'مشكلة في الاتصال — جرّب وضع offline' : (e.message || 'خطأ'));
+  } finally { if(btn) { btn.disabled=false; btn.textContent='🚀 إنشاء حساب'; } }
 }
 
-function onAuthSuccess(data) {
-  authToken=data.access_token;
-  currentUser=data.user;
-  backendMode=true;
-  localStorage.setItem('bizos_token',authToken);
-  localStorage.setItem('bizos_user',JSON.stringify(currentUser));
-  document.getElementById('authModal').style.display='none';
-  const badge=document.getElementById('userBadge');
-  if(badge) badge.style.display='flex';
-  const nm=document.getElementById('userBadgeName');
-  if(nm) nm.textContent=currentUser.name||'مستخدم';
+function handleAuthOK(data) {
+  bizosToken   = data.access_token;
+  bizosUser    = data.user;
+  bizosBackend = true;
+  // Also set the vars the rest of the app uses
+  if(typeof authToken !== 'undefined') { authToken = bizosToken; }
+  if(typeof currentUser !== 'undefined') { currentUser = bizosUser; }
+  if(typeof backendMode !== 'undefined') { backendMode = true; }
+  localStorage.setItem('bizos_token', bizosToken);
+  localStorage.setItem('bizos_user', JSON.stringify(bizosUser));
+  var m = document.getElementById('authModal');
+  if(m) m.style.display = 'none';
+  var badge = document.getElementById('userBadge');
+  if(badge) badge.style.display = 'flex';
+  var nm = document.getElementById('userBadgeName');
+  if(nm) nm.textContent = bizosUser.name || 'مستخدم';
+  var pb = document.getElementById('planBadge');
+  if(pb) pb.textContent = (bizosUser.plan||'free').toUpperCase();
+  // Trigger sync if available
+  if(typeof syncFromBackend === 'function') syncFromBackend();
 }
 
 function skipAuth() {
-  backendMode=false;
-  document.getElementById('authModal').style.display='none';
+  bizosBackend = false;
+  if(typeof backendMode !== 'undefined') backendMode = false;
+  var m = document.getElementById('authModal');
+  if(m) m.style.display = 'none';
 }
 
 function doLogout() {
-  authToken='';currentUser=null;backendMode=false;
+  bizosToken = ''; bizosUser = null; bizosBackend = false;
+  if(typeof authToken !== 'undefined') authToken = '';
+  if(typeof currentUser !== 'undefined') currentUser = null;
+  if(typeof backendMode !== 'undefined') backendMode = false;
   localStorage.removeItem('bizos_token');
   localStorage.removeItem('bizos_user');
-  const badge=document.getElementById('userBadge');
-  if(badge) badge.style.display='none';
-  document.getElementById('authModal').style.display='flex';
+  var badge = document.getElementById('userBadge');
+  if(badge) badge.style.display = 'none';
+  var m = document.getElementById('authModal');
+  if(m) m.style.display = 'flex';
 }
-
-// Auto-login if token exists
-(function(){
-  if(authToken&&currentUser){
-    document.getElementById('authModal').style.display='none';
-    const badge=document.getElementById('userBadge');
-    if(badge) badge.style.display='flex';
-    const nm=document.getElementById('userBadgeName');
-    if(nm) nm.textContent=currentUser.name||'مستخدم';
-    const pb=document.getElementById('planBadge');
-    if(pb) pb.textContent=(currentUser.plan||'free').toUpperCase();
-  }
-})();
 </script>
 <div id="upgradeModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999;align-items:center;justify-content:center;backdrop-filter:blur(8px)">
   <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:20px;padding:32px;width:100%;max-width:480px;position:relative;max-height:90vh;overflow-y:auto">
