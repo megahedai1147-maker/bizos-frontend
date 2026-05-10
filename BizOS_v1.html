@@ -302,6 +302,103 @@ body{font-family:'Tajawal',sans-serif;background:var(--bg);color:var(--text);dis
 </div>
 
 <!-- UPGRADE MODAL -->
+<script>
+// ── Auth functions defined early so modal buttons work ──
+const API = 'https://bizos-api.onrender.com';
+let authToken   = localStorage.getItem('bizos_token') || '';
+let currentUser = JSON.parse(localStorage.getItem('bizos_user') || 'null');
+let backendMode = !!authToken;
+
+function switchAuthTab(tab) {
+  document.getElementById('authLoginForm').style.display    = tab==='login'    ? 'block':'none';
+  document.getElementById('authRegisterForm').style.display = tab==='register' ? 'block':'none';
+  const tl=document.getElementById('authTabLogin'), tr=document.getElementById('authTabRegister');
+  tl.style.background=tab==='login'?'var(--accent)':'transparent';
+  tl.style.color=tab==='login'?'#000':'var(--text2)';
+  tr.style.background=tab==='register'?'var(--accent)':'transparent';
+  tr.style.color=tab==='register'?'#000':'var(--text2)';
+  document.getElementById('authError').style.display='none';
+}
+
+function showAuthError(msg) {
+  const el=document.getElementById('authError');
+  if(el){el.style.display='block';el.textContent=msg;}
+}
+
+async function doLogin() {
+  const btn=document.getElementById('loginBtn');
+  const email=(document.getElementById('auth-email')||{}).value?.trim()||'';
+  const pass=(document.getElementById('auth-password')||{}).value||'';
+  if(!email||!pass){showAuthError('ملّي الإيميل والباسورد');return;}
+  if(btn){btn.disabled=true;btn.textContent='جاري الدخول...';}
+  try {
+    const res=await fetch(API+'/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pass})});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.detail||'خطأ في الدخول');
+    onAuthSuccess(data);
+  } catch(e) {
+    showAuthError(e.message.includes('fetch')||e.message.includes('Failed')?'مشكلة في الاتصال — جرّب وضع offline':e.message);
+  } finally { if(btn){btn.disabled=false;btn.textContent='🔑 تسجيل دخول';} }
+}
+
+async function doRegister() {
+  const btn=document.getElementById('registerBtn');
+  const name=(document.getElementById('auth-name')||{}).value?.trim()||'';
+  const email=(document.getElementById('auth-email2')||{}).value?.trim()||'';
+  const pass=(document.getElementById('auth-password2')||{}).value||'';
+  if(!name||!email||!pass){showAuthError('ملّي كل الحقول');return;}
+  if(pass.length<6){showAuthError('الباسورد لازم 6 حروف على الأقل');return;}
+  if(btn){btn.disabled=true;btn.textContent='جاري الإنشاء...';}
+  try {
+    const res=await fetch(API+'/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,email,password:pass})});
+    const data=await res.json();
+    if(!res.ok) throw new Error(data.detail||'خطأ في التسجيل');
+    onAuthSuccess(data);
+  } catch(e) {
+    showAuthError(e.message.includes('fetch')||e.message.includes('Failed')?'مشكلة في الاتصال — جرّب وضع offline':e.message);
+  } finally { if(btn){btn.disabled=false;btn.textContent='🚀 إنشاء حساب';} }
+}
+
+function onAuthSuccess(data) {
+  authToken=data.access_token;
+  currentUser=data.user;
+  backendMode=true;
+  localStorage.setItem('bizos_token',authToken);
+  localStorage.setItem('bizos_user',JSON.stringify(currentUser));
+  document.getElementById('authModal').style.display='none';
+  const badge=document.getElementById('userBadge');
+  if(badge) badge.style.display='flex';
+  const nm=document.getElementById('userBadgeName');
+  if(nm) nm.textContent=currentUser.name||'مستخدم';
+}
+
+function skipAuth() {
+  backendMode=false;
+  document.getElementById('authModal').style.display='none';
+}
+
+function doLogout() {
+  authToken='';currentUser=null;backendMode=false;
+  localStorage.removeItem('bizos_token');
+  localStorage.removeItem('bizos_user');
+  const badge=document.getElementById('userBadge');
+  if(badge) badge.style.display='none';
+  document.getElementById('authModal').style.display='flex';
+}
+
+// Auto-login if token exists
+(function(){
+  if(authToken&&currentUser){
+    document.getElementById('authModal').style.display='none';
+    const badge=document.getElementById('userBadge');
+    if(badge) badge.style.display='flex';
+    const nm=document.getElementById('userBadgeName');
+    if(nm) nm.textContent=currentUser.name||'مستخدم';
+    const pb=document.getElementById('planBadge');
+    if(pb) pb.textContent=(currentUser.plan||'free').toUpperCase();
+  }
+})();
+</script>
 <div id="upgradeModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:999;align-items:center;justify-content:center;backdrop-filter:blur(8px)">
   <div style="background:var(--bg2);border:1px solid var(--border2);border-radius:20px;padding:32px;width:100%;max-width:480px;position:relative;max-height:90vh;overflow-y:auto">
     <button onclick="document.getElementById('upgradeModal').style.display='none'" style="position:absolute;top:16px;left:16px;background:none;border:none;color:var(--text3);font-size:18px;cursor:pointer">✕</button>
@@ -3292,215 +3389,53 @@ function setWAReminder(){
 })();
 
 </script>
-const API = 'https://bizos-api.onrender.com';
-let authToken   = localStorage.getItem('bizos_token') || '';
-let currentUser = JSON.parse(localStorage.getItem('bizos_user') || 'null');
-let backendMode = !!authToken;
-
-// ── Auth modal ──
-function switchAuthTab(tab) {
-  document.getElementById('authLoginForm').style.display    = tab==='login'    ? 'block' : 'none';
-  document.getElementById('authRegisterForm').style.display = tab==='register' ? 'block' : 'none';
-  document.getElementById('authTabLogin').style.background    = tab==='login'    ? 'var(--accent)' : 'transparent';
-  document.getElementById('authTabLogin').style.color         = tab==='login'    ? '#000'           : 'var(--text2)';
-  document.getElementById('authTabRegister').style.background = tab==='register' ? 'var(--accent)'  : 'transparent';
-  document.getElementById('authTabRegister').style.color      = tab==='register' ? '#000'            : 'var(--text2)';
-  document.getElementById('authError').style.display = 'none';
-}
-
-function showAuthError(msg) {
-  const el = document.getElementById('authError');
-  el.style.display = 'block';
-  el.textContent   = msg;
-}
-
-async function doLogin() {
-  const btn = document.getElementById('loginBtn');
-  const email = document.getElementById('auth-email').value.trim();
-  const pass  = document.getElementById('auth-password').value;
-  if(!email||!pass){ showAuthError('ملّي الإيميل والباسورد'); return; }
-  btn.disabled=true; btn.textContent='جاري الدخول...';
-  try {
-    const res = await fetch(`${API}/auth/login`, {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({email, password:pass})
-    });
-    const data = await res.json();
-    if(!res.ok) throw new Error(data.detail || 'خطأ في الدخول');
-    onAuthSuccess(data);
-  } catch(e) {
-    showAuthError(e.message);
-    // If backend offline, offer offline mode
-    if(e.message.includes('fetch')||e.message.includes('network')) {
-      showAuthError('السيرفر مش شغال — استخدم "وضع offline" في الأسفل');
-    }
-  } finally { btn.disabled=false; btn.textContent='🔑 تسجيل دخول'; }
-}
-
-async function doRegister() {
-  const btn  = document.getElementById('registerBtn');
-  const name  = document.getElementById('auth-name').value.trim();
-  const email = document.getElementById('auth-email2').value.trim();
-  const pass  = document.getElementById('auth-password2').value;
-  if(!name||!email||!pass){ showAuthError('ملّي كل الحقول'); return; }
-  if(pass.length < 6){ showAuthError('الباسورد لازم 6 حروف على الأقل'); return; }
-  btn.disabled=true; btn.textContent='جاري الإنشاء...';
-  try {
-    const res = await fetch(`${API}/auth/register`, {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({name, email, password:pass})
-    });
-    const data = await res.json();
-    if(!res.ok) throw new Error(data.detail || 'خطأ في التسجيل');
-    onAuthSuccess(data);
-  } catch(e) {
-    showAuthError(e.message.includes('fetch') ? 'السيرفر مش شغال — استخدم وضع offline' : e.message);
-  } finally { btn.disabled=false; btn.textContent='🚀 إنشاء حساب'; }
-}
-
-function onAuthSuccess(data) {
-  authToken   = data.access_token;
-  currentUser = data.user;
-  backendMode = true;
-  localStorage.setItem('bizos_token', authToken);
-  localStorage.setItem('bizos_user',  JSON.stringify(currentUser));
-  document.getElementById('authModal').style.display = 'none';
-  showUserBadge();
-  syncFromBackend();
-}
-
-function skipAuth() {
-  backendMode = false;
-  document.getElementById('authModal').style.display = 'none';
-}
-
-function doLogout() {
-  authToken=''; currentUser=null; backendMode=false;
-  localStorage.removeItem('bizos_token');
-  localStorage.removeItem('bizos_user');
-  document.getElementById('userBadge').style.display='none';
-  document.getElementById('authModal').style.display='flex';
-}
-
-function showUserBadge() {
-  if(!currentUser) return;
-  const el=document.getElementById('userBadge');
-  el.style.display='flex';
-  document.getElementById('userBadgeName').textContent=currentUser.name||'مستخدم';
-  document.getElementById('planBadge').textContent=(currentUser.plan||'free').toUpperCase();
-}
-
+<script>
 // ── API helper ──
 async function apiCall(method, path, body=null) {
   if(!backendMode) return null;
   try {
-    const opts = {
-      method,
-      headers: { 'Content-Type':'application/json', 'Authorization': `Bearer ${authToken}` }
-    };
+    const opts = { method, headers: {'Content-Type':'application/json','Authorization':`Bearer ${authToken}`} };
     if(body) opts.body = JSON.stringify(body);
-    const res  = await fetch(`${API}${path}`, opts);
+    const res = await fetch(API+path, opts);
     if(res.status===401) { doLogout(); return null; }
     return res.ok ? await res.json() : null;
-  } catch { return null; }   // offline fallback — use localStorage
+  } catch { return null; }
 }
 
-// ── Sync from backend on login ──
+function showUserBadge() {
+  if(!currentUser) return;
+  const el=document.getElementById('userBadge'); if(el) el.style.display='flex';
+  const nm=document.getElementById('userBadgeName'); if(nm) nm.textContent=currentUser.name||'مستخدم';
+  const pb=document.getElementById('planBadge'); if(pb) pb.textContent=(currentUser.plan||'free').toUpperCase();
+}
+
 async function syncFromBackend() {
   const dash = await apiCall('GET','/dashboard');
   if(!dash) return;
-
-  // Sync biz data
   if(dash.biz) {
-    bizData = { name:dash.biz.name, product:dash.biz.product, market:dash.biz.market,
-                audience:dash.biz.audience, style:dash.biz.style };
-    localStorage.setItem('biz_data', JSON.stringify(bizData));
-    loadSettings();
+    bizData = {name:dash.biz.name,product:dash.biz.product,market:dash.biz.market,audience:dash.biz.audience,style:dash.biz.style};
+    localStorage.setItem('biz_data',JSON.stringify(bizData));
+    if(typeof loadSettings==='function') loadSettings();
   }
-
-  // Sync finance
   const fin = await apiCall('GET','/finance');
   if(fin?.transactions) {
-    transactions = fin.transactions.map(t=>({...t, date: new Date(t.created_at).toLocaleDateString('ar-EG')}));
-    localStorage.setItem('biz_transactions', JSON.stringify(transactions));
-    updateKPIs(); renderTransTable(); updateFinSummary();
-  }
-
-  // Sync posts
-  const posts = await apiCall('GET','/posts');
-  if(posts) {
-    scheduledPosts = posts.map(p=>({...p, dt: new Date(p.scheduled_at).getTime(), text:p.text, hashtags:p.hashtags, img:p.img_url}));
-    localStorage.setItem('biz_posts', JSON.stringify(scheduledPosts));
-    renderQueue();
-  }
-
-  // Sync competitors
-  const comps = await apiCall('GET','/competitors');
-  if(comps) {
-    competitors = comps;
-    localStorage.setItem('biz_comps', JSON.stringify(competitors));
-    renderCompList();
-  }
-
-  // Sync performance
-  const perf = await apiCall('GET','/analytics/performance');
-  if(perf?.records) {
-    perfData = perf.records.map(p=>({...p, eng: p.engagement}));
-    localStorage.setItem('biz_perf', JSON.stringify(perfData));
-    updatePerfStats();
+    transactions = fin.transactions.map(t=>({...t,date:new Date(t.created_at).toLocaleDateString('ar-EG')}));
+    localStorage.setItem('biz_transactions',JSON.stringify(transactions));
+    if(typeof updateKPIs==='function') updateKPIs();
   }
 }
 
-// ── Override saveSettings to also sync to backend ──
-const _origSaveSettings = window.saveSettings;
-async function saveSettings() {
-  if(_origSaveSettings) _origSaveSettings();
-  if(backendMode) {
-    await apiCall('PUT','/biz',{
-      name:     vv('s-bizname'),
-      product:  vv('s-product'),
-      market:   vv('s-market'),
-      audience: vv('s-audience'),
-      style:    vv('s-style')
-    });
-  }
-}
-
-// ── Override addTransaction to also sync to backend ──
-const _origAddTrans = window.addTransaction;
-window.addTransaction = async function(type) {
-  if(_origAddTrans) _origAddTrans(type);
-  if(backendMode) {
-    const isS = type==='sale';
-    await apiCall('POST','/finance',{
-      type, amount: parseFloat(document.getElementById(isS?'t-amount':'e-amount').value)||0,
-      product: isS ? vv('t-product') : vv('e-cat'),
-      method:  vv(isS?'t-method':'e-method'),
-      note:    vv(isS?'t-note':'e-note')
-    });
-  }
+// Patch onAuthSuccess to also call backend sync and showUserBadge
+const _origOnAuthSuccess = window.onAuthSuccess;
+window.onAuthSuccess = function(data) {
+  authToken=data.access_token; currentUser=data.user; backendMode=true;
+  localStorage.setItem('bizos_token',authToken);
+  localStorage.setItem('bizos_user',JSON.stringify(currentUser));
+  document.getElementById('authModal').style.display='none';
+  showUserBadge();
+  syncFromBackend();
 };
 
-// ── Override schedulePost to also sync to backend ──
-const _origSchedule = window.schedulePost;
-window.schedulePost = async function() {
-  if(_origSchedule) _origSchedule();
-  if(backendMode) {
-    await apiCall('POST','/posts',{
-      platform: vv('sch-platform')||'facebook',
-      text:     vv('sch-text'),
-      hashtags: vv('sch-hashtags'),
-      img_url:  vv('sch-img'),
-      scheduled_at: document.getElementById('sch-datetime')?.value || new Date(Date.now()+3600000).toISOString()
-    });
-  }
-};
-
-// ── Auth init on page load ──
-(function initAuth() {
-  if(authToken && currentUser) {
-    document.getElementById('authModal').style.display='none';
-    showUserBadge();
     setTimeout(syncFromBackend, 500);
   }
 })();
